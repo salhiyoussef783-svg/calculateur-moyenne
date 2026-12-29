@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-title" content="Moyenne">
+<title>Calculateur de moyenne</title>
+<style>
+  :root { color-scheme: light; --papier:#fbfcff; --ligne:#dbe4f5; --encre:#1b2f6b; --rouge:#c5283d; --case:#ffffff; }
+  @media (prefers-color-scheme: dark) {
+    :root { color-scheme: dark; --papier:#131a2e; --ligne:#222d4a; --encre:#e3e9ff; --rouge:#ff7282; --case:#1a233d; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; padding: 24px 16px; color: var(--encre);
+    font-family: "Avenir Next", system-ui, sans-serif;
+    background-color: var(--papier);
+    background-image: linear-gradient(var(--ligne) 1px, transparent 1px), linear-gradient(90deg, var(--ligne) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+  main { max-width: 420px; margin: auto; }
+  h1 { font-size: 1.7rem; }
+  .ligne { display: flex; gap: 8px; margin-bottom: 8px; }
+  input, button { font: inherit; font-size: 1rem; border: 2px solid var(--encre); border-radius: 6px; padding: 12px; }
+  input { min-width: 0; flex: 1; background: var(--case); color: var(--encre); }
+  button { background: var(--case); color: var(--encre); }
+  #calculer { width: 100%; margin-top: 8px; background: var(--encre); color: var(--papier); }
+  #ajouter { width: 100%; border-style: dashed; }
+  #resultat { text-align: center; color: var(--rouge); font-size: 2.4rem; font-weight: 700; min-height: 3rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Calculateur de moyenne</h1>
+  <div id="matieres"></div>
+  <button id="ajouter">+ Ajouter une matière</button>
+  <button id="calculer">Calculer ma moyenne</button>
+  <p id="resultat" aria-live="polite"></p>
+</main>
+
+<script>
+  const matieres = document.getElementById("matieres");
+  const resultat = document.getElementById("resultat");
+
+  // Ajoute une ligne : une note et un coefficient
+  function ajouterMatiere() {
+    const ligne = document.createElement("div");
+    ligne.className = "ligne";
+    ligne.innerHTML =
+      '<input class="note" inputmode="decimal" placeholder="Note /20" aria-label="Note sur 20">' +
+      '<input class="coef" inputmode="decimal" placeholder="Coefficient" aria-label="Coefficient">';
+    matieres.appendChild(ligne);
+  }
+
+  // Lit un nombre, avec une virgule ou un point
+  function lire(champ) {
+    const texte = champ.value.trim().replace(",", ".");
+    return texte === "" ? NaN : Number(texte);
+  }
+
+  function calculer() {
+    let total = 0;
+    let totalCoef = 0;
+
+    for (const ligne of matieres.children) {
+      const note = lire(ligne.querySelector(".note"));
+      const coef = lire(ligne.querySelector(".coef"));
+
+      if (!(note >= 0 && note <= 20 && coef > 0)) {
+        resultat.style.fontSize = "1.1rem";
+        resultat.textContent = "Vérifie : note entre 0 et 20, coefficient positif.";
+        return;
+      }
+      total = total + note * coef;
+      totalCoef = totalCoef + coef;
+    }
+
+    resultat.style.fontSize = "";
+    resultat.textContent = (total / totalCoef).toFixed(2) + " / 20";
+  }
+
+  document.getElementById("ajouter").onclick = ajouterMatiere;
+  document.getElementById("calculer").onclick = calculer;
+  ajouterMatiere();
+  ajouterMatiere();
+</script>
+</body>
+</html>
