@@ -20,10 +20,11 @@
   }
   main { max-width: 420px; margin: auto; }
   h1 { font-size: 1.7rem; }
-  .ligne { display: flex; gap: 8px; margin-bottom: 8px; }
-  input, button { font: inherit; font-size: 1rem; border: 2px solid var(--encre); border-radius: 6px; padding: 12px; }
-  input { min-width: 0; flex: 1; background: var(--case); color: var(--encre); }
+  input, button { font: inherit; font-size: 1rem; border: 2px solid var(--encre); border-radius: 6px; padding: 10px; }
+  input { min-width: 0; width: 100%; background: var(--case); color: var(--encre); }
   button { background: var(--case); color: var(--encre); }
+  .ligne { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-bottom: 16px; }
+  .nom { grid-column: 1 / -1; }
   #calculer { width: 100%; margin-top: 8px; background: var(--encre); color: var(--papier); }
   #ajouter { width: 100%; border-style: dashed; }
   #resultat { text-align: center; color: var(--rouge); font-size: 2.4rem; font-weight: 700; min-height: 3rem; }
@@ -42,20 +43,60 @@
   const matieres = document.getElementById("matieres");
   const resultat = document.getElementById("resultat");
 
-  // Ajoute une ligne : une note et un coefficient
-  function ajouterMatiere() {
+  // Ajoute une matière : nom, note, coefficient et bouton de suppression
+  function ajouterMatiere(donnees = {}) {
     const ligne = document.createElement("div");
     ligne.className = "ligne";
     ligne.innerHTML =
+      '<input class="nom" placeholder="Nom de la matière" aria-label="Nom de la matière">' +
       '<input class="note" inputmode="decimal" placeholder="Note /20" aria-label="Note sur 20">' +
-      '<input class="coef" inputmode="decimal" placeholder="Coefficient" aria-label="Coefficient">';
+      '<input class="coef" inputmode="decimal" placeholder="Coefficient" aria-label="Coefficient">' +
+      '<button class="supprimer" aria-label="Supprimer la matière">✕</button>';
+    ligne.querySelector(".nom").value = donnees.nom || "";
+    ligne.querySelector(".note").value = donnees.note || "";
+    ligne.querySelector(".coef").value = donnees.coef || "";
+    ligne.querySelector(".supprimer").onclick = function () {
+      ligne.remove();
+      resultat.textContent = "";
+      enregistrer();
+    };
     matieres.appendChild(ligne);
+  }
+
+  // Garde les notes sur le téléphone
+  function enregistrer() {
+    const liste = [];
+    for (const ligne of matieres.children) {
+      liste.push({
+        nom: ligne.querySelector(".nom").value,
+        note: ligne.querySelector(".note").value,
+        coef: ligne.querySelector(".coef").value
+      });
+    }
+    try { localStorage.setItem("matieres", JSON.stringify(liste)); } catch (e) {}
+  }
+
+  // Relit les notes à l'ouverture
+  function charger() {
+    let liste = null;
+    try { liste = JSON.parse(localStorage.getItem("matieres")); } catch (e) {}
+    if (liste && liste.length > 0) {
+      liste.forEach(ajouterMatiere);
+    } else {
+      ajouterMatiere();
+      ajouterMatiere();
+    }
   }
 
   // Lit un nombre, avec une virgule ou un point
   function lire(champ) {
     const texte = champ.value.trim().replace(",", ".");
     return texte === "" ? NaN : Number(texte);
+  }
+
+  function afficherErreur(message) {
+    resultat.style.fontSize = "1.1rem";
+    resultat.textContent = message;
   }
 
   function calculer() {
@@ -67,22 +108,25 @@
       const coef = lire(ligne.querySelector(".coef"));
 
       if (!(note >= 0 && note <= 20 && coef > 0)) {
-        resultat.style.fontSize = "1.1rem";
-        resultat.textContent = "Vérifie : note entre 0 et 20, coefficient positif.";
+        afficherErreur("Vérifie : note entre 0 et 20, coefficient positif.");
         return;
       }
       total = total + note * coef;
       totalCoef = totalCoef + coef;
     }
 
+    if (totalCoef === 0) {
+      afficherErreur("Ajoute au moins une matière.");
+      return;
+    }
     resultat.style.fontSize = "";
     resultat.textContent = (total / totalCoef).toFixed(2) + " / 20";
   }
 
-  document.getElementById("ajouter").onclick = ajouterMatiere;
+  document.getElementById("ajouter").onclick = function () { ajouterMatiere(); enregistrer(); };
   document.getElementById("calculer").onclick = calculer;
-  ajouterMatiere();
-  ajouterMatiere();
+  matieres.addEventListener("input", enregistrer);
+  charger();
 </script>
 </body>
 </html>
