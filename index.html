@@ -27,6 +27,10 @@
   .nom { grid-column: 1 / -1; }
   #calculer { width: 100%; margin-top: 8px; background: var(--encre); color: var(--papier); }
   #ajouter { width: 100%; border-style: dashed; }
+  #effacer { width: 100%; margin-top: 8px; }
+  #remarques { line-height: 1.5; }
+  #remarques:not(:empty) { background: var(--case); border: 2px solid var(--encre); border-radius: 6px; padding: 4px 14px; }
+  small { display: block; margin: 16px 0; }
   #resultat { text-align: center; color: var(--rouge); font-size: 2.4rem; font-weight: 700; min-height: 3rem; }
 </style>
 </head>
@@ -37,11 +41,15 @@
   <button id="ajouter">+ Ajouter une matière</button>
   <button id="calculer">Calculer ma moyenne</button>
   <p id="resultat" aria-live="polite"></p>
+  <div id="remarques" aria-live="polite"></div>
+  <button id="effacer">Effacer tout</button>
+  <small>Résultat indicatif : la compensation, le rattrapage et les notes éliminatoires dépendent du règlement de chaque université.</small>
 </main>
 
 <script>
   const matieres = document.getElementById("matieres");
   const resultat = document.getElementById("resultat");
+  const remarques = document.getElementById("remarques");
 
   // Ajoute une matière : nom, note, coefficient et bouton de suppression
   function ajouterMatiere(donnees = {}) {
@@ -50,7 +58,7 @@
     ligne.innerHTML =
       '<input class="nom" placeholder="Nom de la matière" aria-label="Nom de la matière">' +
       '<input class="note" inputmode="decimal" placeholder="Note /20" aria-label="Note sur 20">' +
-      '<input class="coef" inputmode="decimal" placeholder="Coefficient" aria-label="Coefficient">' +
+      '<input class="coef" inputmode="decimal" placeholder="Coef / ECTS" aria-label="Coefficient ou ECTS">' +
       '<button class="supprimer" aria-label="Supprimer la matière">✕</button>';
     ligne.querySelector(".nom").value = donnees.nom || "";
     ligne.querySelector(".note").value = donnees.note || "";
@@ -58,6 +66,7 @@
     ligne.querySelector(".supprimer").onclick = function () {
       ligne.remove();
       resultat.textContent = "";
+      remarques.textContent = "";
       enregistrer();
     };
     matieres.appendChild(ligne);
@@ -94,7 +103,33 @@
     return texte === "" ? NaN : Number(texte);
   }
 
+  // Ajoute une ligne de remarque
+  function noter(texte) {
+    const p = document.createElement("p");
+    p.textContent = texte;
+    remarques.appendChild(p);
+  }
+
+  function commenter(moyenne, faibles) {
+    if (moyenne < 10) {
+      noter("❌ Non validé : moyenne inférieure à 10. Rattrapage probable.");
+    } else if (moyenne < 12) {
+      noter("✅ Validé (mention Passable).");
+    } else if (moyenne < 14) {
+      noter("✅ Validé, mention Assez bien.");
+    } else if (moyenne < 16) {
+      noter("✅ Validé, mention Bien.");
+    } else {
+      noter("🏆 Validé, mention Très bien.");
+    }
+    if (faibles.length > 0) {
+      const debut = moyenne < 10 ? "📌 À revoir en priorité : " : "⚠️ Sous 10, à vérifier (compensation ou rattrapage) : ";
+      noter(debut + faibles.join(", ") + ".");
+    }
+  }
+
   function afficherErreur(message) {
+    remarques.textContent = "";
     resultat.style.fontSize = "1.1rem";
     resultat.textContent = message;
   }
@@ -102,6 +137,7 @@
   function calculer() {
     let total = 0;
     let totalCoef = 0;
+    const faibles = [];
 
     for (const ligne of matieres.children) {
       const note = lire(ligne.querySelector(".note"));
@@ -110,6 +146,10 @@
       if (!(note >= 0 && note <= 20 && coef > 0)) {
         afficherErreur("Vérifie : note entre 0 et 20, coefficient positif.");
         return;
+      }
+      if (note < 10) {
+        const nom = ligne.querySelector(".nom").value.trim();
+        faibles.push(nom || "matière " + (Array.from(matieres.children).indexOf(ligne) + 1));
       }
       total = total + note * coef;
       totalCoef = totalCoef + coef;
@@ -120,12 +160,29 @@
       return;
     }
     resultat.style.fontSize = "";
-    resultat.textContent = (total / totalCoef).toFixed(2) + " / 20";
+    // Arrondi à deux décimales avant de juger
+    const moyenne = Math.round((total / totalCoef) * 100) / 100;
+    resultat.textContent = moyenne.toFixed(2) + " / 20";
+    remarques.textContent = "";
+    commenter(moyenne, faibles);
   }
 
   document.getElementById("ajouter").onclick = function () { ajouterMatiere(); enregistrer(); };
   document.getElementById("calculer").onclick = calculer;
-  matieres.addEventListener("input", enregistrer);
+  document.getElementById("effacer").onclick = function () {
+    if (!confirm("Effacer toutes les matières ?")) return;
+    matieres.textContent = "";
+    resultat.textContent = "";
+    remarques.textContent = "";
+    ajouterMatiere();
+    ajouterMatiere();
+    enregistrer();
+  };
+  matieres.addEventListener("input", function () {
+    resultat.textContent = "";
+    remarques.textContent = "";
+    enregistrer();
+  });
   charger();
 </script>
 </body>
