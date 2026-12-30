@@ -31,6 +31,10 @@
   #remarques { line-height: 1.5; }
   #remarques:not(:empty) { background: var(--case); border: 2px solid var(--encre); border-radius: 6px; padding: 4px 14px; }
   small { display: block; margin: 16px 0; }
+  h2 { font-size: 1.2rem; margin-top: 28px; }
+  label { display: block; margin-bottom: 8px; }
+  #chercher { width: 100%; }
+  #besoin { font-weight: 700; }
   #resultat { text-align: center; color: var(--rouge); font-size: 2.4rem; font-weight: 700; min-height: 3rem; }
 </style>
 </head>
@@ -42,6 +46,11 @@
   <button id="calculer">Calculer ma moyenne</button>
   <p id="resultat" aria-live="polite"></p>
   <div id="remarques" aria-live="polite"></div>
+  <h2>Quelle note me faut-il ?</h2>
+  <label>Moyenne visée <input id="objectif" inputmode="decimal" value="10"></label>
+  <label>Coef / ECTS de la matière restante <input id="coefRestant" inputmode="decimal"></label>
+  <button id="chercher">Trouver la note</button>
+  <p id="besoin" aria-live="polite"></p>
   <button id="effacer">Effacer tout</button>
   <small>Résultat indicatif : la compensation, le rattrapage et les notes éliminatoires dépendent du règlement de chaque université.</small>
 </main>
@@ -65,6 +74,7 @@
     ligne.querySelector(".coef").value = donnees.coef || "";
     ligne.querySelector(".supprimer").onclick = function () {
       ligne.remove();
+      document.getElementById("besoin").textContent = "";
       resultat.textContent = "";
       remarques.textContent = "";
       enregistrer();
@@ -169,9 +179,48 @@
 
   document.getElementById("ajouter").onclick = function () { ajouterMatiere(); enregistrer(); };
   document.getElementById("calculer").onclick = calculer;
+  // Note à obtenir dans la matière restante pour atteindre la moyenne visée
+  function chercherNote() {
+    const besoin = document.getElementById("besoin");
+    const objectif = lire(document.getElementById("objectif"));
+    const coefRestant = lire(document.getElementById("coefRestant"));
+    let total = 0;
+    let totalCoef = 0;
+
+    for (const ligne of matieres.children) {
+      const note = lire(ligne.querySelector(".note"));
+      const coef = lire(ligne.querySelector(".coef"));
+      if (!(note >= 0 && note <= 20 && coef > 0)) {
+        besoin.textContent = "Remplis d'abord les matières déjà notées (supprime les lignes vides).";
+        return;
+      }
+      total = total + note * coef;
+      totalCoef = totalCoef + coef;
+    }
+
+    if (!(objectif >= 0 && objectif <= 20 && coefRestant > 0)) {
+      besoin.textContent = "Vérifie la moyenne visée et le coefficient restant.";
+      return;
+    }
+
+    const note = (objectif * (totalCoef + coefRestant) - total) / coefRestant;
+    // Arrondi vers le haut, au centième
+    const minimum = Math.ceil(note * 100 - 0.000001) / 100;
+
+    if (minimum <= 0) {
+      besoin.textContent = "Objectif déjà atteint, même avec 0.";
+    } else if (minimum > 20) {
+      besoin.textContent = "Impossible avec cette seule matière (il faudrait " + minimum.toFixed(2) + " / 20).";
+    } else {
+      besoin.textContent = "Il te faut au moins " + minimum.toFixed(2) + " / 20.";
+    }
+  }
+
+  document.getElementById("chercher").onclick = chercherNote;
   document.getElementById("effacer").onclick = function () {
     if (!confirm("Effacer toutes les matières ?")) return;
     matieres.textContent = "";
+    document.getElementById("besoin").textContent = "";
     resultat.textContent = "";
     remarques.textContent = "";
     ajouterMatiere();
@@ -179,6 +228,7 @@
     enregistrer();
   };
   matieres.addEventListener("input", function () {
+    document.getElementById("besoin").textContent = "";
     resultat.textContent = "";
     remarques.textContent = "";
     enregistrer();
