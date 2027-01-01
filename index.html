@@ -39,6 +39,17 @@
   #chercher { width: 100%; }
   #besoin { font-weight: 700; }
   #resultat { text-align: center; color: var(--rouge); font-size: 2.4rem; font-weight: 700; min-height: 3rem; }
+  /* Une carte par matière */
+  .ligne { grid-template-columns: repeat(6, 1fr); background: var(--papier); border: 2px solid var(--encre); border-radius: 14px; padding: 10px; margin-bottom: 12px; }
+  .ligne input { border-width: 1px; }
+  .nom { grid-column: 1 / 6; grid-row: 1; }
+  .supprimer { grid-column: 6; grid-row: 1; border-width: 1px; padding: 0; }
+  .note { grid-column: 1 / 4; grid-row: 2; }
+  .coef { grid-column: 4 / 7; grid-row: 2; }
+  details { grid-column: 1 / -1; font-size: 0.9rem; }
+  .cc-grille { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .cc-grille label { margin: 8px 0 0; text-align: center; }
+  .cc-grille input { margin-top: 4px; text-align: center; }
 </style>
 </head>
 <body>
@@ -73,10 +84,11 @@
       '<input class="coef" inputmode="decimal" placeholder="Coef / ECTS" aria-label="Coefficient ou ECTS">' +
       '<button class="supprimer" aria-label="Supprimer la matière">✕</button>' +
       '<details><summary>CC + Examen</summary>' +
-      '<label>Note CC /20 <input class="cc" inputmode="decimal"></label>' +
-      '<label>Note Examen /20 <input class="examen" inputmode="decimal"></label>' +
-      '<label>Poids du CC en % <input class="poids" inputmode="decimal" value="40"></label>' +
-      '</details>';
+      '<div class="cc-grille">' +
+      '<label>CC /20<input class="cc" inputmode="decimal"></label>' +
+      '<label>Examen /20<input class="examen" inputmode="decimal"></label>' +
+      '<label>% du CC<input class="poids" inputmode="decimal" value="40"></label>' +
+      '</div></details>';
     ligne.querySelector(".nom").value = donnees.nom || "";
     ligne.querySelector(".note").value = donnees.note || "";
     ligne.querySelector(".coef").value = donnees.coef || "";
