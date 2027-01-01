@@ -120,6 +120,9 @@
     ligne.querySelector(".cc").value = donnees.cc || "";
     ligne.querySelector(".examen").value = donnees.examen || "";
     ligne.querySelector(".poids").value = donnees.poids || "40";
+    ligne.querySelector(".note").addEventListener("input", function () { ligne.dataset.auto = ""; });
+    // Après rechargement : la note vient-elle du CC ?
+    if (donnees.cc && donnees.examen) ligne.dataset.auto = "1";
     ligne.querySelector("details").addEventListener("input", function () { noteDepuisCC(ligne); });
     ligne.querySelector(".supprimer").onclick = function () {
       ligne.remove();
@@ -198,7 +201,14 @@
     const poids = lire(ligne.querySelector(".poids"));
     const valide = cc >= 0 && cc <= 20 && examen >= 0 && examen <= 20 && poids >= 0 && poids <= 100;
     const note = (cc * poids + examen * (100 - poids)) / 100;
-    ligne.querySelector(".note").value = valide ? String(Math.round(note * 100) / 100) : "";
+    const champ = ligne.querySelector(".note");
+    if (valide) {
+      champ.value = String(Math.round(note * 100) / 100);
+      ligne.dataset.auto = "1";
+    } else if (ligne.dataset.auto === "1") {
+      champ.value = "";
+      ligne.dataset.auto = "";
+    }
   }
 
   // Moyenne d'un semestre enregistré, ou null s'il est incomplet
@@ -208,6 +218,7 @@
     let total = 0;
     let totalCoef = 0;
     for (const m of liste) {
+      if (![m.note, m.coef, m.cc, m.examen].some(function (v) { return (v || "").trim(); })) continue;
       const note = lire({ value: m.note || "" });
       const coef = lire({ value: m.coef || "" });
       if (!(note >= 0 && note <= 20 && coef > 0)) return null;
@@ -242,6 +253,18 @@
     charger();
   }
 
+  // Une matière sans note ni coefficient est ignorée
+  function estVide(ligne) {
+    return [".note", ".coef", ".cc", ".examen"].every(function (c) {
+      return ligne.querySelector(c).value.trim() === "";
+    });
+  }
+
+  function nomDe(ligne) {
+    const nom = ligne.querySelector(".nom").value.trim();
+    return nom || "matière " + (Array.from(matieres.children).indexOf(ligne) + 1);
+  }
+
   function afficherErreur(message) {
     annee.textContent = "";
     remarques.textContent = "";
@@ -255,11 +278,12 @@
     const faibles = [];
 
     for (const ligne of matieres.children) {
+      if (estVide(ligne)) continue;
       const note = lire(ligne.querySelector(".note"));
       const coef = lire(ligne.querySelector(".coef"));
 
       if (!(note >= 0 && note <= 20 && coef > 0)) {
-        afficherErreur("Vérifie : note entre 0 et 20, coefficient positif.");
+        afficherErreur(nomDe(ligne) + " : vérifie la note (0 à 20) et le coefficient (plus que 0).");
         return;
       }
       if (note < 10) {
@@ -294,10 +318,11 @@
     let totalCoef = 0;
 
     for (const ligne of matieres.children) {
+      if (estVide(ligne)) continue;
       const note = lire(ligne.querySelector(".note"));
       const coef = lire(ligne.querySelector(".coef"));
       if (!(note >= 0 && note <= 20 && coef > 0)) {
-        besoin.textContent = "Remplis d'abord les matières déjà notées (supprime les lignes vides).";
+        besoin.textContent = nomDe(ligne) + " : complète la note et le coefficient.";
         return;
       }
       total = total + note * coef;
