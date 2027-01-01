@@ -50,22 +50,40 @@
   .cc-grille { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .cc-grille label { margin: 8px 0 0; text-align: center; }
   .cc-grille input { margin-top: 4px; text-align: center; }
+  .semestres { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .semestres .actif { background: var(--encre); color: var(--papier); }
+  #titre { font-weight: 700; }
+  #annee { text-align: center; font-weight: 700; }
+  #pdf { width: 100%; margin-top: 8px; }
+  @media print {
+    :root { color-scheme: light; --papier:#fff; --encre:#000; --rouge:#000; --case:#fff; }
+    body { background-image: none; min-height: 0; padding: 0; }
+    .semestres, button, details, h2, main > label, #besoin { display: none !important; }
+    .ligne { break-inside: avoid; }
+  }
 </style>
 </head>
 <body>
 <main>
   <h1>Calculateur de moyenne</h1>
+  <div class="semestres">
+    <button id="s1" class="actif">Semestre 1</button>
+    <button id="s2">Semestre 2</button>
+  </div>
+  <p id="titre">Semestre 1</p>
   <div id="matieres"></div>
   <button id="ajouter">+ Ajouter une matière</button>
   <button id="calculer">Calculer ma moyenne</button>
   <p id="resultat" aria-live="polite"></p>
   <div id="remarques" aria-live="polite"></div>
+  <p id="annee" aria-live="polite"></p>
+  <button id="pdf">Enregistrer en PDF</button>
   <h2>Quelle note me faut-il ?</h2>
   <label>Moyenne visée <input id="objectif" inputmode="decimal" value="10"></label>
   <label>Coef / ECTS de la matière restante <input id="coefRestant" inputmode="decimal"></label>
   <button id="chercher">Trouver la note</button>
   <p id="besoin" aria-live="polite"></p>
-  <button id="effacer">Effacer tout</button>
+  <button id="effacer">Effacer ce semestre</button>
   <small>Résultat indicatif : la compensation, le rattrapage et les notes éliminatoires dépendent du règlement de chaque université.</small>
 </main>
 
@@ -73,6 +91,13 @@
   const matieres = document.getElementById("matieres");
   const resultat = document.getElementById("resultat");
   const remarques = document.getElementById("remarques");
+  const annee = document.getElementById("annee");
+  let semestre = 1;
+
+  // S1 garde l'ancienne clé pour ne pas perdre les notes déjà saisies
+  function cle(numero) {
+    return numero === 1 ? "matieres" : "matieres-s2";
+  }
 
   // Ajoute une matière : nom, note, coefficient et bouton de suppression
   function ajouterMatiere(donnees = {}) {
@@ -98,6 +123,7 @@
     ligne.querySelector("details").addEventListener("input", function () { noteDepuisCC(ligne); });
     ligne.querySelector(".supprimer").onclick = function () {
       ligne.remove();
+      annee.textContent = "";
       document.getElementById("besoin").textContent = "";
       resultat.textContent = "";
       remarques.textContent = "";
@@ -119,13 +145,13 @@
         poids: ligne.querySelector(".poids").value
       });
     }
-    try { localStorage.setItem("matieres", JSON.stringify(liste)); } catch (e) {}
+    try { localStorage.setItem(cle(semestre), JSON.stringify(liste)); } catch (e) {}
   }
 
   // Relit les notes à l'ouverture
   function charger() {
     let liste = null;
-    try { liste = JSON.parse(localStorage.getItem("matieres")); } catch (e) {}
+    try { liste = JSON.parse(localStorage.getItem(cle(semestre))); } catch (e) {}
     if (liste && liste.length > 0) {
       liste.forEach(ajouterMatiere);
     } else {
@@ -175,7 +201,49 @@
     ligne.querySelector(".note").value = valide ? String(Math.round(note * 100) / 100) : "";
   }
 
+  // Moyenne d'un semestre enregistré, ou null s'il est incomplet
+  function moyenneEnregistree(numero) {
+    let liste = [];
+    try { liste = JSON.parse(localStorage.getItem(cle(numero))) || []; } catch (e) {}
+    let total = 0;
+    let totalCoef = 0;
+    for (const m of liste) {
+      const note = lire({ value: m.note || "" });
+      const coef = lire({ value: m.coef || "" });
+      if (!(note >= 0 && note <= 20 && coef > 0)) return null;
+      total = total + note * coef;
+      totalCoef = totalCoef + coef;
+    }
+    return totalCoef > 0 ? total / totalCoef : null;
+  }
+
+  function afficherAnnee() {
+    enregistrer();
+    const a = moyenneEnregistree(1);
+    const b = moyenneEnregistree(2);
+    if (a === null || b === null) {
+      annee.textContent = "Remplis les deux semestres pour voir la moyenne de l'année.";
+    } else {
+      annee.textContent = "Année (S1 + S2 à parts égales) : " + ((a + b) / 2).toFixed(2) + " / 20";
+    }
+  }
+
+  function changerSemestre(numero) {
+    enregistrer();
+    semestre = numero;
+    matieres.textContent = "";
+    resultat.textContent = "";
+    remarques.textContent = "";
+    annee.textContent = "";
+    document.getElementById("besoin").textContent = "";
+    document.getElementById("titre").textContent = "Semestre " + numero;
+    document.getElementById("s1").className = numero === 1 ? "actif" : "";
+    document.getElementById("s2").className = numero === 2 ? "actif" : "";
+    charger();
+  }
+
   function afficherErreur(message) {
+    annee.textContent = "";
     remarques.textContent = "";
     resultat.style.fontSize = "1.1rem";
     resultat.textContent = message;
@@ -212,6 +280,7 @@
     resultat.textContent = moyenne.toFixed(2) + " / 20";
     remarques.textContent = "";
     commenter(moyenne, faibles);
+    afficherAnnee();
   }
 
   document.getElementById("ajouter").onclick = function () { ajouterMatiere(); enregistrer(); };
@@ -253,10 +322,14 @@
     }
   }
 
+  document.getElementById("s1").onclick = function () { changerSemestre(1); };
+  document.getElementById("s2").onclick = function () { changerSemestre(2); };
+  document.getElementById("pdf").onclick = function () { window.print(); };
   document.getElementById("chercher").onclick = chercherNote;
   document.getElementById("effacer").onclick = function () {
-    if (!confirm("Effacer toutes les matières ?")) return;
+    if (!confirm("Effacer les matières de ce semestre ?")) return;
     matieres.textContent = "";
+    annee.textContent = "";
     document.getElementById("besoin").textContent = "";
     resultat.textContent = "";
     remarques.textContent = "";
@@ -265,6 +338,7 @@
     enregistrer();
   };
   matieres.addEventListener("input", function () {
+    annee.textContent = "";
     document.getElementById("besoin").textContent = "";
     resultat.textContent = "";
     remarques.textContent = "";
