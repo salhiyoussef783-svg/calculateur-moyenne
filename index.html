@@ -25,6 +25,9 @@
   button { background: var(--case); color: var(--encre); }
   .ligne { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-bottom: 16px; }
   .nom { grid-column: 1 / -1; }
+  details { grid-column: 1 / -1; }
+  summary { cursor: pointer; padding: 4px 0; }
+  details label { margin-top: 8px; }
   #calculer { width: 100%; margin-top: 8px; background: var(--encre); color: var(--papier); }
   #ajouter { width: 100%; border-style: dashed; }
   #effacer { width: 100%; margin-top: 8px; }
@@ -68,10 +71,19 @@
       '<input class="nom" placeholder="Nom de la matière" aria-label="Nom de la matière">' +
       '<input class="note" inputmode="decimal" placeholder="Note /20" aria-label="Note sur 20">' +
       '<input class="coef" inputmode="decimal" placeholder="Coef / ECTS" aria-label="Coefficient ou ECTS">' +
-      '<button class="supprimer" aria-label="Supprimer la matière">✕</button>';
+      '<button class="supprimer" aria-label="Supprimer la matière">✕</button>' +
+      '<details><summary>CC + Examen</summary>' +
+      '<label>Note CC /20 <input class="cc" inputmode="decimal"></label>' +
+      '<label>Note Examen /20 <input class="examen" inputmode="decimal"></label>' +
+      '<label>Poids du CC en % <input class="poids" inputmode="decimal" value="40"></label>' +
+      '</details>';
     ligne.querySelector(".nom").value = donnees.nom || "";
     ligne.querySelector(".note").value = donnees.note || "";
     ligne.querySelector(".coef").value = donnees.coef || "";
+    ligne.querySelector(".cc").value = donnees.cc || "";
+    ligne.querySelector(".examen").value = donnees.examen || "";
+    ligne.querySelector(".poids").value = donnees.poids || "40";
+    ligne.querySelector("details").addEventListener("input", function () { noteDepuisCC(ligne); });
     ligne.querySelector(".supprimer").onclick = function () {
       ligne.remove();
       document.getElementById("besoin").textContent = "";
@@ -89,7 +101,10 @@
       liste.push({
         nom: ligne.querySelector(".nom").value,
         note: ligne.querySelector(".note").value,
-        coef: ligne.querySelector(".coef").value
+        coef: ligne.querySelector(".coef").value,
+        cc: ligne.querySelector(".cc").value,
+        examen: ligne.querySelector(".examen").value,
+        poids: ligne.querySelector(".poids").value
       });
     }
     try { localStorage.setItem("matieres", JSON.stringify(liste)); } catch (e) {}
@@ -136,6 +151,16 @@
       const debut = moyenne < 10 ? "📌 À revoir en priorité : " : "⚠️ Sous 10, à vérifier (compensation ou rattrapage) : ";
       noter(debut + faibles.join(", ") + ".");
     }
+  }
+
+  // Note de la matière = CC x poids + Examen x (100 - poids)
+  function noteDepuisCC(ligne) {
+    const cc = lire(ligne.querySelector(".cc"));
+    const examen = lire(ligne.querySelector(".examen"));
+    const poids = lire(ligne.querySelector(".poids"));
+    const valide = cc >= 0 && cc <= 20 && examen >= 0 && examen <= 20 && poids >= 0 && poids <= 100;
+    const note = (cc * poids + examen * (100 - poids)) / 100;
+    ligne.querySelector(".note").value = valide ? String(Math.round(note * 100) / 100) : "";
   }
 
   function afficherErreur(message) {
